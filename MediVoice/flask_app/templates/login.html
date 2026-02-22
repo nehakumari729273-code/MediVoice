@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>MediVoice - Login</title>
+
+    <style>
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(135deg, #e6f0ff, #ffffff);
+            color: #0d2e6f;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        .container {
+            width: 400px;
+            padding: 40px;
+            border-radius: 24px;
+            background: rgba(230, 240, 255, 0.6);
+            backdrop-filter: blur(12px);
+            color: #0d2e6f;
+        }
+
+        input {
+            width: 100%;
+            padding: 14px;
+            margin-top: 15px;
+            border-radius: 12px;
+            border: 1px solid #1E88E5;
+            background: white;
+            color: #0d2e6f;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            margin-top: 20px;
+            border-radius: 12px;
+            border: none;
+            background: linear-gradient(135deg, #1565C0, #1E88E5);
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .switch {
+            text-align: center;
+            margin-top: 15px;
+            cursor: pointer;
+            color: #1565C0;
+        }
+
+        h2 {
+            text-align: center;
+            color: #0d2e6f;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <h2>WELCOME TO MEDIVOICE</h2>
+
+        <input type="text" id="mobile" placeholder="Enter Mobile Number">
+
+        <input type="text" id="otp" placeholder="Enter OTP" class="hidden">
+
+        <input type="password" id="password" placeholder="Set / Enter Password" class="hidden">
+
+        <input type="text" id="name" placeholder="Enter Your Name" class="hidden">
+        <input type="text" id="ward" placeholder="Enter Ward Number" class="hidden">
+
+        <button id="actionBtn" onclick="handleAction()">Send OTP</button>
+
+        <div class="switch" onclick="switchMode()">
+            Already Registered? Login
+        </div>
+    </div>
+
+    <script>
+        let generatedOTP = "";
+        let mode = "signup";
+
+        
+        window.addEventListener("DOMContentLoaded", () => {
+            if (localStorage.getItem("medivoice_loggedIn") === "true") {
+                window.location.href = "/receiver";
+            }
+        });
+
+        function generateOTP() {
+            return Math.floor(100000 + Math.random() * 900000).toString();
+        }
+
+        function handleAction() {
+
+            const mobile = document.getElementById("mobile").value;
+            const otpField = document.getElementById("otp");
+            const passField = document.getElementById("password");
+            const nameField = document.getElementById("name");
+            const wardField = document.getElementById("ward");
+            const button = document.getElementById("actionBtn");
+
+            if (mode === "signup") {
+
+                if (button.innerText === "Send OTP") {
+
+                    if (mobile.length !== 10) {
+                        alert("Enter valid 10 digit mobile number");
+                        return;
+                    }
+
+                    generatedOTP = generateOTP();
+                    alert("Your OTP is: " + generatedOTP);
+
+                    otpField.classList.remove("hidden");
+                    button.innerText = "Verify OTP";
+                }
+
+                else if (button.innerText === "Verify OTP") {
+
+                    if (otpField.value === generatedOTP) {
+                        alert("OTP Verified");
+                        otpField.classList.add("hidden");
+                        passField.classList.remove("hidden");
+                        nameField.classList.remove("hidden");
+                        wardField.classList.remove("hidden");
+                        button.innerText = "Create Account";
+                    } else {
+                        alert("Invalid OTP");
+                    }
+                }
+
+                else if (button.innerText === "Create Account") {
+
+                    if (passField.value.length < 4) {
+                        alert("Password must be at least 4 characters");
+                        return;
+                    }
+                    if (nameField.value.trim() === "" || wardField.value.trim() === "") {
+                        alert("Please enter Name and Ward Number");
+                        return;
+                    }
+
+                    localStorage.setItem("medivoice_mobile", mobile);
+                    localStorage.setItem("medivoice_password", passField.value);
+                    localStorage.setItem("medivoice_name", nameField.value);
+                    localStorage.setItem("medivoice_ward", wardField.value);
+                    localStorage.setItem("medivoice_loggedIn", "true"); 
+
+                    alert("Account Created Successfully");
+                    window.location.href = "/receiver";
+                }
+            }
+
+            else {  
+
+                if (nameField.value.trim() === "" || wardField.value.trim() === "") {
+                    alert("Please enter Name and Ward Number");
+                    return;
+                }
+
+                if (
+                    mobile === localStorage.getItem("medivoice_mobile") &&
+                    passField.value === localStorage.getItem("medivoice_password")
+                ) {
+                    alert("Login Successful");
+
+                    localStorage.setItem("medivoice_name", nameField.value);
+                    localStorage.setItem("medivoice_ward", wardField.value);
+                    localStorage.setItem("medivoice_loggedIn", "true"); 
+
+                    window.location.href = "/receiver";
+                } else {
+                    alert("Invalid Mobile or Password");
+                }
+            }
+        }
+
+        function switchMode() {
+
+            document.getElementById("mobile").value = "";
+            document.getElementById("otp").value = "";
+            document.getElementById("password").value = "";
+            document.getElementById("name").value = "";
+            document.getElementById("ward").value = "";
+
+            document.getElementById("otp").classList.add("hidden");
+            document.getElementById("password").classList.add("hidden");
+            document.getElementById("name").classList.add("hidden");
+            document.getElementById("ward").classList.add("hidden");
+
+            if (mode === "signup") {
+                mode = "login";
+                document.querySelector(".switch").innerText = "New User? Sign Up";
+                document.getElementById("password").classList.remove("hidden");
+                document.getElementById("name").classList.remove("hidden");
+                document.getElementById("ward").classList.remove("hidden");
+                document.getElementById("actionBtn").innerText = "Login";
+            }
+            else {
+                mode = "signup";
+                document.querySelector(".switch").innerText = "Already Registered? Login";
+                document.getElementById("actionBtn").innerText = "Send OTP";
+            }
+        }
+    </script>
+
+</body>
+
+</html>

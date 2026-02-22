@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=2.0">
+<title>MediVoice - Analytics</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body { 
+    margin:0; 
+    font-family:'Segoe UI', Arial, sans-serif; 
+    background: linear-gradient(135deg,#e6f0ff,#ffffff); 
+    color: #0d2e6f; 
+    display:flex; 
+    flex-direction:column; 
+    align-items:center; 
+    padding:20px;
+}
+h2 { margin-top:20px; color:#0d2e6f; }
+canvas { 
+    background: rgba(230,240,255,0.6); 
+    border-radius:20px; 
+    padding:20px; 
+    margin-top:20px; 
+}
+.back-btn {
+    padding:12px 18px;
+    border-radius:12px;
+    border:none;
+    font-weight:bold;
+    cursor:pointer;
+    background:linear-gradient(135deg,#1565C0,#1E88E5);
+    color:white;
+    margin-top:20px;
+}
+</style>
+</head>
+<body>
+
+<h2>📊 Alert Duration Analytics</h2>
+<canvas id="alertChart" width="1000" height="400"></canvas>
+<button class="back-btn" onclick="window.location.href='/receiver';">⬅ Back to Dashboard</button>
+
+<script>
+const ctx = document.getElementById('alertChart').getContext('2d');
+
+
+let history = JSON.parse(localStorage.getItem("medivoice_history") || "[]");
+
+let labels = [];
+let durations = [];
+let colors = [];
+
+history.forEach((entry, index) => {
+    
+    labels.push(`${entry.bed} | ${new Date(entry.time).toLocaleTimeString()}`);
+    durations.push(entry.duration); // duration in seconds
+
+    
+    let text = entry.text.toLowerCase();
+    if(text.includes("emergency")) colors.push('#EF5350');
+    else if(text.includes("assist")) colors.push('#FFA726');
+    else colors.push('#42A5F5'); 
+});
+
+
+const alertChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+        labels: labels,
+        datasets: [{
+            label: 'Beep Duration (seconds)',
+            data: durations,
+            backgroundColor: colors,
+            borderRadius: 8,
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: {
+                label: function(context) {
+                    return context.dataset.data[context.dataIndex] + ' sec';
+                }
+            }}
+        },
+        scales: {
+            y: {
+                beginAtZero: true,
+                title: { display: true, text: 'Duration (seconds)' }
+            },
+            x: {
+                title: { display: true, text: 'Bed | Time' },
+                ticks: { maxRotation: 90, minRotation: 45 }
+            }
+        }
+    }
+});
+</script>
+
+</body>
+</html>

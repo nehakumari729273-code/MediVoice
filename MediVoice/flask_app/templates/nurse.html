@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MediVoice - Nurse Dashboard</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+
+<style>
+body { 
+    margin:0; 
+    font-family:'Segoe UI', Arial, sans-serif; 
+    background:linear-gradient(135deg,#e6f0ff,#ffffff); 
+    color:#0d2e6f; 
+}
+
+.header { 
+    backdrop-filter:blur(10px); 
+    background:rgba(230,240,255,0.7); 
+    padding:36px; 
+    text-align:center; 
+    border-bottom:6px solid #1565C0; 
+    position:relative;
+}
+
+.header h2 { 
+    margin:0; 
+    font-size:30px; 
+}
+
+
+.return-btn {
+    position:absolute;
+    top:12px;
+    left:12px;
+    padding:10px 16px;
+    border-radius:12px;
+    border:none;
+    font-weight:bold;
+    cursor:pointer;
+    background: linear-gradient(135deg,#1565C0,#1E88E5);
+    color:white;
+}
+
+.container { 
+    display:flex; 
+    padding:30px; 
+    gap:30px;
+}
+
+.bed-grid {
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(220px,1fr));
+    gap:20px;
+    flex:3;
+}
+
+.bed-card {
+    background:rgba(230,240,255,0.6);
+    backdrop-filter:blur(12px);
+    border-radius:20px;
+    padding:20px;
+    border-left:6px solid #26A69A;
+    transition:0.3s;
+}
+
+.bed-card h3 {
+    margin-top:0;
+}
+
+
+.normal { border-left-color:#26A69A; }
+.assist { border-left-color:#FFA726; }
+.emergency {
+    border-left-color:#EF5350;
+    animation:flash 1s infinite;
+}
+
+@keyframes flash {
+    0% { box-shadow:0 0 5px #EF5350; }
+    50% { box-shadow:0 0 25px #EF5350; }
+    100% { box-shadow:0 0 5px #EF5350; }
+}
+
+
+.side-panel {
+    flex:1;
+    background:rgba(230,240,255,0.6);
+    backdrop-filter:blur(12px);
+    border-radius:20px;
+    padding:20px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+    <h2>MediVoice - Nurse Dashboard</h2>
+    <button class="return-btn" onclick="window.location.href='/receiver';">⬅ Return to Dashboard</button>
+</div>
+
+<div class="container">
+
+    <!-- Dynamic Bed Grid -->
+    <div class="bed-grid" id="bedGrid"></div>
+
+    <div class="side-panel">
+        <h3>Alert Summary</h3>
+        <p>Active Alerts: <span id="alertCount">0</span></p>
+    </div>
+
+</div>
+
+<script>
+const socket = io();
+const bedGrid = document.getElementById("bedGrid");
+const alertCount = document.getElementById("alertCount");
+
+let activeAlerts = 0;
+
+function updateAlertCount() {
+    alertCount.innerText = activeAlerts;
+}
+
+function createOrUpdateBed(bedId, message) {
+
+    const name = localStorage.getItem("medivoice_name") || "Unknown";
+    const ward = localStorage.getItem("medivoice_ward") || "Unknown";
+
+    let card = document.getElementById("bed_" + bedId);
+
+    
+    if (message === "Emergency" && card && card.classList.contains("emergency")) {
+        card.remove();
+        if (activeAlerts > 0) activeAlerts--;
+        updateAlertCount();
+        return;
+    }
+
+    
+    if (!card) {
+        card = document.createElement("div");
+        card.id = "bed_" + bedId;
+        bedGrid.appendChild(card);
+
+        activeAlerts++;   
+        updateAlertCount();
+    }
+
+   
+    let statusClass = "assist";
+    let statusText = message;
+
+    if (message === "Emergency") {
+        statusClass = "emergency";
+        statusText = "Emergency";
+    }
+
+    card.className = "bed-card " + statusClass;
+
+    card.innerHTML = `
+        <h3>${bedId}</h3>
+        <p><b>Ward:</b> ${ward}</p>
+        <p><b>Status:</b> ${statusText}</p>
+    `;
+}
+
+socket.on("receive_text", function(data){
+    const bedId = data.patient_id;
+    const message = data.text;
+    createOrUpdateBed(bedId, message);
+});
+</script>
+</body>
+</html>

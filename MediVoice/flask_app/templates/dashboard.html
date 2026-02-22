@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hospital Dashboard + MediVoice</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+<style>
+body { 
+    margin:0; 
+    font-family:'Segoe UI', Arial, sans-serif; 
+    background: linear-gradient(135deg,#e6f0fa,#ffffff); 
+    color: #0f2c54; 
+    display:flex; 
+    height:100vh; 
+    overflow-x:hidden; 
+}
+body.sidebar-open::after { 
+    content:''; 
+    position:fixed; 
+    top:0; left:0; 
+    width:100%; height:100%; 
+    background:rgba(15,32,54,0.1); 
+    z-index:1045; 
+}
+
+#hamburger { 
+    position:fixed; top:20px; left:20px; 
+    font-size:28px; cursor:pointer; z-index:1100; 
+    color:#0f2c54; 
+    user-select:none; 
+    transition:transform 0.3s ease; 
+}
+#hamburger:hover { transform:rotate(90deg); }
+
+.sidebar { 
+    position:fixed; top:0; left:-260px; width:220px; height:100%; 
+    background: rgba(240,248,255,0.95); 
+    padding:20px 10px; 
+    display:flex; flex-direction:column; align-items:center; 
+    border-right:3px solid rgba(15,32,54,0.2); 
+    backdrop-filter:blur(12px); 
+    transition:left 0.5s cubic-bezier(0.77,0,0.175,1), opacity 0.5s ease; 
+    opacity:0; z-index:1050; 
+}
+.sidebar.active { left:0; opacity:1; }
+
+.menu-box { 
+    width:160px; margin:20px 0; padding:15px; text-align:center; 
+    border-radius:14px; cursor:pointer; font-weight:bold; 
+    color:#0f2c54; opacity:0; transform:translateX(-20px); 
+    transition:transform 0.3s ease, box-shadow 0.3s ease; 
+    animation-fill-mode:forwards; 
+}
+.sidebar.active .menu-box { animation:slideIn 0.4s ease forwards; }
+.menu-box:nth-child(1) { animation-delay:0.1s; }
+.menu-box:nth-child(2) { animation-delay:0.2s; }
+.menu-box:nth-child(3) { animation-delay:0.3s; }
+.menu-box:nth-child(4) { animation-delay:0.4s; }
+
+@keyframes slideIn { from { opacity:0; transform:translateX(-20px); } to { opacity:1; transform:translateX(0); } }
+.menu-box:hover { transform:scale(1.05); box-shadow:0 0 15px rgba(0,105,255,0.4); }
+
+.analytics { background:linear-gradient(135deg,#4a90e2,#2d6ccf); color:white; }
+.beds { background:linear-gradient(135deg,#1e90ff,#0f52ba); color:white; }
+.history { background:linear-gradient(135deg,#3b82f6,#1d4ed8); color:white; }
+.logout { background:linear-gradient(135deg,#d32f2f,#f44336); color:white; }
+
+.main { flex:1; position:relative; overflow-y:auto; transition:filter 0.3s ease; }
+body.sidebar-open .main { filter:brightness(0.9); }
+
+header { 
+    backdrop-filter:blur(10px); 
+    background: rgba(255,255,255,0.9); 
+    padding:36px; text-align:center; 
+    border-bottom:6px solid #2d6ccf; 
+    position:relative; 
+    color:#0f2c54;
+}
+header h1 { margin:0; font-size:34px; }
+
+#userInfo {
+    position:absolute;
+    top:15px;
+    right:25px;
+    font-weight:bold;
+    background: rgba(0,105,255,0.1);
+    padding:8px 14px;
+    border-radius:12px;
+    font-size:14px;
+    color:#0f2c54;
+}
+
+.container { 
+    max-width:780px; 
+    margin:40px auto; 
+    padding:34px; 
+    border-radius:24px; 
+    background:rgba(240,248,255,0.8); 
+    backdrop-filter:blur(12px); 
+    color:#0f2c54;
+}
+select, button { width:100%; padding:16px; font-size:16px; border-radius:14px; margin-top:14px; }
+select { background:white; color:#0f2c54; }
+button { background:linear-gradient(135deg,#1e3c72,#2a5298); color:white; font-weight:bold; cursor:pointer; border:none; }
+
+#messages { 
+    margin-top:26px; max-height:60vh; overflow-y:auto; 
+    background:rgba(255,255,255,0.5); border-radius:18px; padding:20px; 
+    color:#0f2c54;
+}
+.msg { 
+    background:rgba(240,248,255,0.6); padding:16px; border-radius:14px; 
+    margin-bottom:16px; border-left:6px solid #1e90ff; 
+    color:#0f2c54;
+}
+</style>
+</head>
+<body>
+
+<!-- Hamburger Menu -->
+<div id="hamburger" onclick="toggleSidebar()">&#9776;</div>
+
+<!-- Sidebar -->
+<div class="sidebar">
+<div class="menu-box analytics" onclick="openAnalytics()">Analytics</div>
+<div class="menu-box beds" onclick="openNurse()">Beds</div>
+<div class="menu-box history" onclick="openHistory()">History</div>
+<div class="menu-box logout" onclick="logout()">Logout</div>
+</div>
+
+<!-- Main Content -->
+<div class="main">
+<header>
+<h1>✨ MediVoice – Your Call Instantly Answered ⚕️</h1>
+<div id="userInfo"></div>
+</header>
+
+<div class="container">
+<label for="langSelector" style="display:block; font-weight:bold; margin-top:10px;">Select Language</label>
+<select id="langSelector">
+<option value="English">English</option>
+<option value="Hindi">Hindi</option>
+<option value="Spanish">Spanish</option>
+<option value="French">French</option>
+<option value="German">German</option>
+<option value="Tamil">Tamil</option>
+<option value="Telugu">Telugu</option>
+<option value="Kannada">Kannada</option>
+<option value="Bengali">Bengali</option>
+<option value="Malayalam">Malayalam</option>
+<option value="Marathi">Marathi</option>
+<option value="Gujarati">Gujarati</option>
+<option value="Punjabi">Punjabi</option>
+<option value="Urdu">Urdu</option>
+<option value="Arabic">Arabic</option>
+<option value="Chinese (Simplified)">Chinese (Simplified)</option>
+<option value="Japanese">Japanese</option>
+<option value="Korean">Korean</option>
+<option value="Russian">Russian</option>
+<option value="Portuguese">Portuguese</option>
+<option value="Italian">Italian</option>
+</select>
+
+<label for="voiceSelector" style="display:block; font-weight:bold; margin-top:20px;">Select Voice</label>
+<select id="voiceSelector"><option value="">Loading voices...</option></select>
+
+<button id="stopAlertBtn" disabled style="margin-top:20px;">🔴 Stop Alert</button>
+
+<div id="messages"></div>
+</div>
+</div>
+
+<!-- JS: Functions & Socket -->
+<script>
+const name = localStorage.getItem("medivoice_name") || "";
+const ward = localStorage.getItem("medivoice_ward") || "";
+if(name && ward){
+    document.getElementById("userInfo").innerText = name + " | Ward " + ward;
+}
+
+const socket = io();
+const messages = document.getElementById("messages");
+const langSelector = document.getElementById("langSelector");
+const voiceSelector = document.getElementById("voiceSelector");
+let queue = [];
+let speaking = false;
+let emergencyStartTime = null;
+let alertStartTime = null;
+let alertInterval = null;
+let alertAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+function playBeep(){
+    const o = alertAudioCtx.createOscillator();
+    const g = alertAudioCtx.createGain();
+    o.connect(g);
+    g.connect(alertAudioCtx.destination);
+    o.frequency.value = 800;
+    o.type = "square";
+    g.gain.setValueAtTime(0.15, alertAudioCtx.currentTime);
+    o.start();
+    o.stop(alertAudioCtx.currentTime + 0.2);
+}
+
+async function loadVoices(){
+    try{
+        const res = await fetch("/voices");
+        const voices = await res.json();
+        voiceSelector.innerHTML = '';
+        voices.forEach(v => {
+            const option = document.createElement('option');
+            option.value = v.name;
+            option.text = v.displayName;
+            voiceSelector.appendChild(option);
+        });
+    } catch(err){ console.error("Error loading voices:",err); }
+}
+loadVoices();
+
+socket.on('receive_text', async data => {
+    const originalText = data.text;
+    const patientId = data.patient_id;
+
+    if (!alertInterval) {
+        alertInterval = setInterval(playBeep, 2000);
+        document.getElementById("stopAlertBtn").disabled = false;
+        alertStartTime = Date.now();
+    }
+
+    if (data.text === "EmergencyStart") { emergencyStartTime = Date.now(); }
+    if (data.text === "EmergencyStop") {
+        if (emergencyStartTime) {
+            const durationSec = Math.round((Date.now() - emergencyStartTime) / 1000);
+            let history = JSON.parse(localStorage.getItem("medivoice_history") || "[]");
+            history.push({time: new Date().toISOString(), bed: patientId, text: "Emergency Ended", duration: durationSec});
+            localStorage.setItem("medivoice_history", JSON.stringify(history));
+            emergencyStartTime = null;
+        }
+        if (alertInterval){ clearInterval(alertInterval); alertInterval=null; }
+        document.getElementById("stopAlertBtn").disabled = true;
+        return;
+    }
+
+    const targetLang = langSelector.value;
+    const voiceName = voiceSelector.value || 'en';
+    let translatedText = originalText;
+
+    try {
+        const res = await fetch("/translate", {
+            method:'POST',
+            headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({text:originalText,target:targetLang})
+        });
+        const json = await res.json();
+        translatedText = json.translatedText || originalText;
+    } catch(e) { console.error("Translation failed:", e); }
+
+    const div = document.createElement("div");
+    div.className = "msg";
+    div.innerHTML = `<b>${patientId}</b>: ${translatedText}`;
+    messages.appendChild(div);
+    messages.scrollTop = messages.scrollHeight;
+
+    let history = JSON.parse(localStorage.getItem("medivoice_history") || "[]");
+    history.push({time: new Date().toISOString(), bed: patientId, text: translatedText, duration: 2});
+    localStorage.setItem("medivoice_history", JSON.stringify(history));
+
+    queue.push({text: translatedText, voice: voiceName});
+    playQueue();
+});
+
+async function playQueue(){
+    if(speaking || queue.length===0) return;
+    speaking=true;
+    const item=queue.shift();
+    try{
+        const res = await fetch("/tts",{method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({text:item.text, voiceName:item.voice})});
+        const audioData = await res.text();
+        const audioBuffer = Uint8Array.from(atob(audioData), c=>c.charCodeAt(0));
+        const blob = new Blob([audioBuffer], {type:'audio/mp3'});
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        audio.onended = ()=>{speaking=false; playQueue();};
+        audio.play();
+    } catch(e){ console.error("TTS error:",e); speaking=false; playQueue(); }
+}
+
+function toggleSidebar(){document.querySelector('.sidebar').classList.toggle('active'); document.body.classList.toggle('sidebar-open');}
+function openAnalytics(){window.location.href="/analytics";}
+function logout(){localStorage.clear(); window.location.href="/";}
+function openHistory(){window.location.href="/history";}
+function openNurse(){window.location.href="/nurse";}
+
+document.getElementById("stopAlertBtn").addEventListener("click", function(){
+    if(alertInterval){
+        clearInterval(alertInterval);
+        alertInterval = null;
+        this.disabled = true;
+
+        if (alertStartTime && !emergencyStartTime) {
+            const durationSec = Math.round((Date.now() - alertStartTime) / 1000);
+            let history = JSON.parse(localStorage.getItem("medivoice_history") || "[]");
+            history.push({time: new Date().toISOString(), bed: "Manual", text: "Alert Ended", duration: durationSec});
+            localStorage.setItem("medivoice_history", JSON.stringify(history));
+            alertStartTime = null;
+        }
+    }
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MediVoice History</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+
+<style>
+body { 
+    margin:0; 
+    font-family:'Segoe UI', Arial, sans-serif; 
+    background:linear-gradient(135deg,#e6f0ff,#ffffff); 
+    color:#0d2e6f; 
+}
+
+header {
+    padding:30px;
+    text-align:center;
+    background:rgba(230,240,255,0.75);
+    border-bottom:6px solid #1565C0;
+}
+
+header h1 { margin:0; font-size:30px; color:#0d2e6f; }
+
+.container {
+    max-width:900px;
+    margin:30px auto;
+    padding:20px;
+    background:rgba(230,240,255,0.6);
+    border-radius:20px;
+    backdrop-filter:blur(12px);
+}
+
+select {
+    width:200px;
+    padding:10px;
+    border-radius:12px;
+    margin-bottom:15px;
+    font-size:16px;
+    background:white;
+    color:#0d2e6f;
+}
+
+/* BACK BUTTON STYLE */
+.back-btn {
+    padding:10px 16px;
+    border-radius:12px;
+    border:none;
+    font-weight:bold;
+    cursor:pointer;
+    background:linear-gradient(135deg,#1565C0,#1E88E5);
+    color:white;
+    margin-left:15px;
+}
+
+#historyTable {
+    width:100%;
+    border-collapse:collapse;
+}
+
+#historyTable th,
+#historyTable td {
+    padding:12px;
+    border-bottom:1px solid rgba(0,0,0,0.1);
+}
+
+#historyTable th {
+    text-align:left;
+    color:#1565C0;
+}
+
+.msg-bed {
+    font-weight:bold;
+    color:#1E88E5;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>📋 MediVoice History</h1>
+</header>
+
+<div class="container">
+
+<select id="langSelector">
+<option value="English">English</option>
+<option value="Hindi">Hindi</option>
+<option value="Spanish">Spanish</option>
+<option value="French">French</option>
+<option value="German">German</option>
+<option value="Tamil">Tamil</option>
+<option value="Telugu">Telugu</option>
+<option value="Kannada">Kannada</option>
+<option value="Bengali">Bengali</option>
+<option value="Malayalam">Malayalam</option>
+<option value="Marathi">Marathi</option>
+<option value="Gujarati">Gujarati</option>
+<option value="Punjabi">Punjabi</option>
+<option value="Urdu">Urdu</option>
+<option value="Arabic">Arabic</option>
+<option value="Chinese (Simplified)">Chinese (Simplified)</option>
+<option value="Japanese">Japanese</option>
+<option value="Korean">Korean</option>
+<option value="Russian">Russian</option>
+<option value="Portuguese">Portuguese</option>
+<option value="Italian">Italian</option>
+</select>
+
+<button class="back-btn" onclick="goBack()">⬅ Back to Receiver</button>
+
+<table id="historyTable">
+<thead>
+<tr>
+<th>Time</th>
+<th>Bed ID</th>
+<th>Message</th>
+</tr>
+</thead>
+<tbody id="historyBody"></tbody>
+</table>
+
+</div>
+
+<script>
+const socket = io();
+const historyBody = document.getElementById("historyBody");
+const langSelector = document.getElementById("langSelector");
+
+let history = JSON.parse(localStorage.getItem("medivoice_history") || "[]");
+let translationCache = JSON.parse(localStorage.getItem("medivoice_translation") || "{}");
+
+async function translateText(text, targetLang) {
+    if (targetLang === "English") return text;
+
+    const cacheKey = targetLang + "_" + text;
+
+    if (translationCache[cacheKey]) return translationCache[cacheKey];
+
+    try {
+        const res = await fetch("/translate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: text, target: targetLang })
+        });
+
+        const json = await res.json();
+        const translated = json.translatedText || text;
+
+        translationCache[cacheKey] = translated;
+        localStorage.setItem("medivoice_translation", JSON.stringify(translationCache));
+
+        return translated;
+    } catch (e) {
+        console.error("Translation failed:", e);
+        return text;
+    }
+}
+
+async function renderHistory() {
+    const targetLang = langSelector.value;
+    historyBody.innerHTML = "";
+
+    for (const item of history) {
+        const divRow = document.createElement("tr");
+        const translatedText = await translateText(item.text, targetLang);
+
+        divRow.innerHTML = `
+            <td>${item.time}</td>
+            <td class="msg-bed">${item.patient_id}</td>
+            <td>${translatedText}</td>
+        `;
+
+        historyBody.appendChild(divRow);
+    }
+}
+
+renderHistory();
+
+socket.on('receive_text', async data => {
+    const now = new Date();
+    const timestamp = now.toLocaleString();
+
+    const record = {
+        time: timestamp,
+        patient_id: data.patient_id,
+        text: data.text
+    };
+
+    history.push(record);
+
+    if (history.length > 500) history.shift();
+
+    localStorage.setItem("medivoice_history", JSON.stringify(history));
+
+    await renderHistory();
+});
+
+langSelector.addEventListener("change", renderHistory);
+
+function goBack() {
+    window.location.href = "/receiver";
+}
+</script>
+
+</body>
+</html>
